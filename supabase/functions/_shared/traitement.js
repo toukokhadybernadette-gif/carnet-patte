@@ -76,7 +76,7 @@ export async function gererCheckout(req, ctx) {
   if (abonnementActif(existant)) return erreur(409, 'deja_abonne');
   let clientId = existant?.stripe_customer_id;
   if (!clientId) {
-    const client = await stripe.appeler('POST', '/v1/customers', { email: utilisateur.email, metadata: { user_id: utilisateur.id } });
+    const client = await stripe.appeler('POST', '/v1/customers', { email: utilisateur.email, preferred_locales: ['fr'], metadata: { user_id: utilisateur.id } });
     clientId = client.id;
   }
   await db.enregistrerClient({ userId: utilisateur.id, clientId, consentementTexte: TEXTE_CONSENTEMENT, consentementLe: new Date().toISOString() });
@@ -108,7 +108,7 @@ export async function gererPortail(req, ctx) {
   if (!origine) return erreur(400, 'origine_refusee');
   const abonnement = await db.abonnementDe(utilisateur.id);
   if (!abonnement?.stripe_customer_id) return erreur(404, 'pas_abonne');
-  const params = { customer: abonnement.stripe_customer_id, return_url: `${origine}/#/compte`, ...(env.STRIPE_PORTAL_CONFIG ? { configuration: env.STRIPE_PORTAL_CONFIG } : {}) };
+  const params = { customer: abonnement.stripe_customer_id, locale: 'fr', return_url: `${origine}/#/compte`, ...(env.STRIPE_PORTAL_CONFIG ? { configuration: env.STRIPE_PORTAL_CONFIG } : {}) };
   // « Résilier mon abonnement » ouvre directement l'écran de résiliation du portail : quelques clics
   if (corps.action === 'resilier' && abonnement.stripe_subscription_id) params.flow_data = { type: 'subscription_cancel', subscription_cancel: { subscription: abonnement.stripe_subscription_id } };
   const session = await stripe.appeler('POST', '/v1/billing_portal/sessions', params);

@@ -241,10 +241,10 @@ mondeP.abonnements.set(U, { user_id: U, stripe_customer_id: 'cus_7', stripe_subs
 verifier((await portail({ origine: 'https://pirate.example' }, avecJeton())).corps.erreur === 'origine_refusee', 'portail : adresse de retour non autorisée refusée');
 let p = await portail({ origine: 'https://carnetpatte.com', action: 'gerer' }, avecJeton());
 let ps = mondeP.stripe.portails.at(-1).params;
-verifier(p.statut === 200 && /\/portail\//.test(p.corps.url) && ps.customer === 'cus_7' && ps.return_url === 'https://carnetpatte.com/#/compte' && !('flow_data[type]' in ps), '« Gérer mon abonnement » : portail Stripe du client, retour sur la page Compte');
+verifier(p.statut === 200 && /\/portail\//.test(p.corps.url) && ps.customer === 'cus_7' && ps.locale === 'fr' && ps.return_url === 'https://carnetpatte.com/#/compte' && !('flow_data[type]' in ps), '« Gérer mon abonnement » : portail Stripe du client, retour sur la page Compte');
 p = await portail({ origine: 'https://carnetpatte.com', action: 'resilier' }, avecJeton());
 ps = mondeP.stripe.portails.at(-1).params;
-verifier(ps['flow_data[type]'] === 'subscription_cancel' && ps['flow_data[subscription_cancel][subscription]'] === 'sub_7', '« Résilier mon abonnement » : ouvre directement l’écran de résiliation du portail (quelques clics)');
+verifier(ps.locale === 'fr' && ps['flow_data[type]'] === 'subscription_cancel' && ps['flow_data[subscription_cancel][subscription]'] === 'sub_7', '« Résilier mon abonnement » : ouvre directement l’écran de résiliation du portail (quelques clics)');
 
 // ============================ 6. abonnement-annuler (suppression du compte) ============================
 log('--- 6. Annulation à la suppression du compte ---');
