@@ -2,8 +2,8 @@
 # Publie SEULEMENT ce qui sert au site (pas tests/, outils/, README, notes, captures). donnees/ = lieux préparés à l'avance (licence ODbL).
 name: Publier le site
 on:
-  push:
-    branches: [main]
+  # MANUEL seulement : le site principal est sur Cloudflare Pages (déploiement à chaque fusion sur main). Cette ancienne adresse github.io ne sert plus qu'au bandeau
+  # de déménagement ; pour la mettre à jour : onglet Actions > « Publier le site » > Run workflow. À supprimer le jour où github.io est fermé.
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,5 +28,8 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+      - name: Laisser GitHub enregistrer l'artefact
+        # Sans cette pause, deploy-pages interroge l'API 0,3 s après l'envoi et répond parfois « 0 artefact » (échecs #18, #20, #22 : course côté GitHub).
+        run: sleep 20
       - id: deploiement
         uses: actions/deploy-pages@v4
