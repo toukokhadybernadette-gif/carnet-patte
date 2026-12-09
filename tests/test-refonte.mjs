@@ -53,6 +53,7 @@ ws.onmessage = (m) => { const d = JSON.parse(m.data);
 const send = (method, params = {}) => new Promise((r) => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
 const ev = async (expr) => { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || 'erreur'); return r.result.result.value; };
 await send('Runtime.enable'); await send('Log.enable'); await send('Page.enable');
+await send('Page.addScriptToEvaluateOnNewDocument', { source: "try { if (!localStorage.getItem('carnetpatte.bienvenue')) localStorage.setItem('carnetpatte.bienvenue', JSON.stringify({ vu: true, rappelLe: Date.now() })); } catch {}" }); // l'écran de bienvenue (1re visite) couvrirait la page : seul test-bienvenue.mjs le laisse apparaître
 fs.mkdirSync(`${S}/shots`, { recursive: true });
 const taille = (w, h) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
 const aller = async (h) => { await ev(`location.hash='${h}'`); await sleep(700); };
