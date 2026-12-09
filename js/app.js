@@ -58,13 +58,17 @@ if (etatDonnees) {
   afficherSecours(etatDonnees);
 } else {
   // ----- Premier lancement : quelques animaux d'exemple -----
-  if (!storage.exemplesDejaAjoutes()) ajouterExemples();
+  const premiereVisite = !storage.exemplesDejaAjoutes(); // aucun carnet avant ce lancement : seule cette visite voit l'écran de bienvenue
+  if (premiereVisite) ajouterExemples();
 
   // ----- Navigation (barre latérale, barre du haut, barre du bas) -----
   construireNavigation();
 
   // ----- Démarrage -----
   demarrer(document.getElementById('contenu'), majNavigation);
+
+  // ----- Écran de bienvenue : 1ʳᵉ visite seulement, sans compte (modules/accueil/bienvenue.js) -----
+  if (premiereVisite) import('../modules/accueil/bienvenue.js').then((m) => m.demarrerBienvenue({ premiereVisite })).catch(() => {});
 
   // ----- Sauvegarde cloud (Premium) : chargée seulement si elle a été activée sur cet appareil ; sinon rien n'est téléchargé -----
   try { if (JSON.parse(localStorage.getItem('carnetpatte.synchro'))?.actif) import('./synchro.js').then((m) => m.demarrer()).catch(() => {}); } catch { /* stockage bloqué : pas de synchro */ }

@@ -13,6 +13,7 @@ import { brancherCalendrier, boutonCalendrier } from '../animaux/calendrier.js';
 import { estGroupe, libelleEffectif, alerteStocksHtml } from '../ferme/ferme.js';
 import { calculerRappels } from '../animaux/rappels.js';
 import { formulaireAnimal } from '../animaux/animaux.js';
+import { bandeauCompteHtml, brancherBandeau } from './bienvenue.js';
 import { infosEspece, nomEspece, infosType, classeType, badgeEcheance, nomCourtSoin, ouvrirRappelFait } from '../animaux/commun.js';
 
 const pluriel = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`;
@@ -112,6 +113,7 @@ export function rendre(zone) {
 
   zone.innerHTML = `
     <div class="cp pg pg--accueil">
+      ${bandeauCompteHtml()}
       <header class="ac-hero cp-carte">
         <p class="ac-hero__date">${dateDuJour()}</p>
         <h1>Bonjour${prenom ? ` ${echapper(prenom)}` : ''}</h1>
@@ -180,6 +182,7 @@ export function rendre(zone) {
   }
 
   brancherCalendrier(zone);
+  brancherBandeau(zone);
   zone.addEventListener('click', (e) => {
     const fait = e.target.closest('[data-fait]');
     if (fait) { const soin = storage.trouver('soins', fait.dataset.fait); if (soin) ouvrirRappelFait(soin, rafraichir); return; }

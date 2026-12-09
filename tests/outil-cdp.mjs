@@ -7,7 +7,7 @@ import fs from 'node:fs';
 export const dort = (ms) => new Promise((r) => setTimeout(r, ms));
 export const jour = (n) => { const d = new Date(); d.setDate(d.getDate() + n); const p = (x) => String(x).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 
-export async function ouvrirEdge({ sortie, balise, port }) {
+export async function ouvrirEdge({ sortie, balise, port, avecBienvenue = false }) {
   const edge = process.env.EDGE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
   const profil = `${sortie}/prof-${balise}`;
   fs.rmSync(profil, { recursive: true, force: true });
@@ -26,6 +26,8 @@ export async function ouvrirEdge({ sortie, balise, port }) {
   const send = (method, params = {}) => new Promise((r) => { const i = ++id; attente.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
   const ev = async (expr) => { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || 'erreur'); return r.result.result.value; };
   await send('Runtime.enable'); await send('Page.enable');
+  // L'écran de bienvenue (1ʳᵉ visite) couvrirait la page des autres tests : on le marque « déjà vu » à chaque chargement. Seul test-bienvenue.mjs le laisse apparaître.
+  if (!avecBienvenue) await send('Page.addScriptToEvaluateOnNewDocument', { source: "try { if (!localStorage.getItem('carnetpatte.bienvenue')) localStorage.setItem('carnetpatte.bienvenue', JSON.stringify({ vu: true, rappelLe: Date.now() })); } catch {}" });
   fs.mkdirSync(`${sortie}/shots`, { recursive: true });
 
   const log = (...a) => console.log(...a);

@@ -1,0 +1,47 @@
+/* ===== Écran de bienvenue (1ʳᵉ visite) et bandeau de rappel « Créer un compte » (modules/accueil/bienvenue.js) =====
+   Style bulles de verre, dans les couleurs du thème (donc aussi en mode sombre). Aucune couleur écrite en dur. */
+
+.cp-bienvenue {
+  width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 0; border-radius: 32px; overflow: hidden;
+  /* Deux grosses bulles de verre en décor : dessinées dans le fond (aucun élément ne dépasse de l'écran) */
+  background:
+    radial-gradient(circle at 100% 0, var(--cp-sauge-verre-fort) 0 92px, transparent 93px),
+    radial-gradient(circle at 0 100%, var(--cp-sauge-verre-fort) 0 64px, transparent 65px),
+    var(--cp-carte);
+  color: var(--cp-texte); box-shadow: var(--cp-ombre-l);
+  font-family: var(--cp-police-texte); font-size: var(--cp-taille-m); line-height: var(--cp-interligne-m);
+}
+.cp-bienvenue * , .cp-bienvenue *::before, .cp-bienvenue *::after { box-sizing: border-box; }
+.cp-bienvenue[open] { animation: cp-apparition var(--cp-duree) var(--cp-courbe); }
+.cp-bienvenue::backdrop { background: rgba(var(--cp-ombre-rgb), .5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+
+.bv__contenu { position: relative; display: grid; gap: var(--cp-espace-4); padding: 32px 24px 24px; text-align: center; justify-items: center; overflow-y: auto; max-height: calc(100dvh - 32px); }
+.bv__logo {
+  display: grid; place-items: center; width: 76px; height: 76px; border-radius: 50%;
+  background: var(--cp-verre-fond-fort); color: var(--cp-foret);
+  border: 1px solid var(--cp-verre-bordure); box-shadow: var(--cp-verre-ombre);
+}
+.bv__titre { margin: 0; font-family: var(--cp-police-titre, inherit); font-size: var(--cp-taille-xl, 1.5rem); line-height: 1.2; color: var(--cp-foret-texte); }
+.bv__intro { margin: 0; color: var(--cp-texte-doux); }
+.bv__avantages { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--cp-espace-2); width: 100%; text-align: left; }
+.bv__avantage {
+  display: flex; align-items: center; gap: var(--cp-espace-3); padding: 10px 16px 10px 10px; border-radius: 28px;
+  background: var(--cp-verre-fond); border: 1px solid var(--cp-verre-bordure); box-shadow: var(--cp-verre-ombre);
+}
+.bv__avantage-icone { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--cp-sauge-verre-fort); color: var(--cp-foret-texte); }
+.bv__actions { display: grid; gap: var(--cp-espace-2); width: 100%; }
+.bv__actions .cp-btn { width: 100%; justify-content: center; }
+.bv__note { margin: 0; font-size: var(--cp-taille-s); color: var(--cp-texte-doux); }
+.bv__note a { color: var(--cp-foret-texte); text-decoration: underline; }
+
+@media (max-width: 560px) {
+  .cp-bienvenue { width: 100%; max-width: 100%; margin: auto 0 0; border-radius: 32px 32px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+  .cp-bienvenue[open] { animation-name: cp-feuille; }
+}
+@media (prefers-reduced-motion: reduce) { .cp-bienvenue[open], .cp-bienvenue[open]::backdrop { animation: none; } }
+
+/* Bandeau discret sur l'Accueil */
+.bv-bandeau { display: flex; align-items: center; gap: var(--cp-espace-3); padding: 12px 12px 12px 14px; margin-bottom: var(--cp-espace-4); }
+.bv-bandeau__icone { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--cp-sauge-verre-fort); color: var(--cp-foret-texte); }
+.bv-bandeau__texte { flex: 1; min-width: 0; margin: 0; font-size: var(--cp-taille-s); color: var(--cp-texte); }
+.bv-bandeau__texte a { color: var(--cp-foret-texte); font-weight: 600; text-decoration: underline; white-space: nowrap; }
