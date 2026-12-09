@@ -114,7 +114,7 @@ export function rendreConfidentialite(zone, config = EDITEUR) {
   const contact = mail ? `<a href="mailto:${echapper(mail)}">${echapper(mail)}</a>` : aCompleter;
   zone.innerHTML = `
     <div class="cp pg ap-page">
-      ${entete('Confidentialité', `Dernière mise à jour : ${echapper(MISE_A_JOUR)}. En clair : sans compte, rien ne quitte votre appareil ; avec un compte gratuit, seulement votre e-mail ; la sauvegarde cloud (Premium) n'envoie votre carnet que si vous l'activez.`, { href: '#/apropos', texte: 'À propos' })}
+      ${entete('Confidentialité', `Dernière mise à jour : ${echapper(MISE_A_JOUR)}. En clair : sans compte, rien ne quitte votre appareil ; avec un compte gratuit, seulement votre e-mail (et, si vous activez les notifications de rappels, la date, le titre du rappel et le nom de l'animal) ; la sauvegarde cloud (Premium) n'envoie votre carnet que si vous l'activez.`, { href: '#/apropos', texte: 'À propos' })}
 
       <section class="cp-carte ap-bloc" aria-labelledby="cf-resp">
         <h2 id="cf-resp">Qui est responsable de vos données</h2>
@@ -123,7 +123,7 @@ export function rendreConfidentialite(zone, config = EDITEUR) {
 
       <section class="cp-carte ap-bloc" aria-labelledby="cf-sans">
         <h2 id="cf-sans">Sans compte : tout reste sur votre appareil</h2>
-        <p>Vos animaux, soins, rappels, pesées, documents, photos et fiches de garde sont enregistrés dans le stockage local de votre appareil. Ils ne sont <strong>jamais envoyés</strong> à l'éditeur ni à un tiers, sans compte comme avec un compte gratuit : la seule exception est la sauvegarde cloud du Premium, que vous activez vous-même (voir plus bas). Il n'y a ni cookie publicitaire, ni outil de mesure d'audience, ni publicité.</p>
+        <p>Vos animaux, soins, rappels, pesées, documents, photos et fiches de garde sont enregistrés dans le stockage local de votre appareil. Ils ne sont <strong>jamais envoyés</strong> à l'éditeur ni à un tiers, sans compte comme avec un compte gratuit : les seules exceptions sont les notifications de rappels (comptes gratuit et Premium) et la sauvegarde cloud du Premium, que vous activez vous-même (voir plus bas). Il n'y a ni cookie publicitaire, ni outil de mesure d'audience, ni publicité.</p>
       </section>
 
       <section class="cp-carte ap-bloc" aria-labelledby="cf-avec">
@@ -135,9 +135,24 @@ export function rendreConfidentialite(zone, config = EDITEUR) {
           <li>votre formule (gratuite ou Premium) ;</li>
           <li>votre inscription éventuelle à la liste d'attente Premium.</li>
         </ul>
-        <p><strong>Jamais</strong>, avec un compte gratuit : vos animaux, soins, pesées, documents, photos ou votre position. Seule la sauvegarde cloud du Premium, que vous activez vous-même sur chaque appareil, envoie votre carnet (voir la section suivante). Votre position n'est jamais envoyée, dans aucun cas.</p>
+        <p><strong>Jamais</strong>, avec un compte gratuit : vos animaux, soins, pesées, documents, photos ou votre position, à une seule exception que vous activez vous-même : les notifications de rappels envoient le strict minimum décrit dans la section suivante (date, titre du rappel, nom de l'animal). Seule la sauvegarde cloud du Premium, activée par vous sur chaque appareil, envoie votre carnet (voir plus bas). Votre position n'est jamais envoyée, dans aucun cas.</p>
         <p><strong>Pourquoi, et sur quel fondement.</strong> Vous connecter et reconnaître votre compte : c'est le service que vous demandez en créant un compte. Vous prévenir de l'ouverture du Premium : uniquement si vous vous inscrivez vous-même sur la liste d'attente, ce qui vaut consentement, que vous pouvez retirer à tout moment. Vos données ne sont ni vendues, ni louées, ni utilisées pour de la publicité.</p>
         <p><strong>Sur votre appareil.</strong> La session de connexion est gardée dans le stockage local de l'appareil (ce n'est pas un cookie de suivi). « Se déconnecter » l'efface.</p>
+      </section>
+
+      <section class="cp-carte ap-bloc" aria-labelledby="cf-notif">
+        <h2 id="cf-notif">Notifications de rappels (facultatif)</h2>
+        <p>Disponibles avec un compte gratuit ou Premium, et seulement après que vous avez touché « Activer les notifications » sur un appareil : le navigateur ne vous demande rien avant. Sans elles, vos rappels restent uniquement sur votre appareil.</p>
+        <p><strong>Ce que le serveur conserve alors, et rien d'autre :</strong></p>
+        <ul class="ap-liste">
+          <li>pour chaque rappel à venir : sa date, son titre (par exemple « Vaccin — CHPPiL + rage ») et le nom de l'animal ;</li>
+          <li>vos réglages : notifications activées ou non, heure d'envoi (9 h par défaut) et fuseau horaire ;</li>
+          <li>pour chaque appareil activé : l'adresse d'envoi fournie par son navigateur, une clé technique indispensable pour que la notification arrive (elle ne contient ni votre nom ni votre e-mail).</li>
+        </ul>
+        <p><strong>Jamais</strong> vos notes, photos, poids, documents ou fiches de garde.</p>
+        <p><strong>Où et par qui.</strong> Chez Supabase, dans le projet hébergé en Europe (Irlande), avec les mêmes règles de sécurité que le compte : chaque compte n'accède qu'à ses propres lignes et rien n'est accessible sans connexion. La notification est envoyée par notre serveur au service de notification de votre appareil (Apple, Google, Microsoft ou Mozilla selon votre navigateur), qui la transmet : son contenu est chiffré, ce service voit seulement qu'un message arrive pour votre appareil.</p>
+        <p><strong>Combien de temps.</strong> Les rappels passés depuis plus de 7 jours sont effacés chaque nuit. « Désactiver les notifications » (dans Rappels ou Profil) efface aussitôt de nos serveurs vos réglages, vos appareils et vos rappels ; « Se déconnecter » retire l'appareil ; supprimer votre compte efface tout.</p>
+        <p><strong>Fondement.</strong> Votre consentement, donné en activant les notifications et que vous pouvez retirer à tout moment en les désactivant.</p>
       </section>
 
       <section class="cp-carte ap-bloc" aria-labelledby="cf-cloud">
@@ -162,6 +177,7 @@ export function rendreConfidentialite(zone, config = EDITEUR) {
           <li><strong>Supabase</strong> : base de données, fichiers (sauvegarde cloud du Premium) et connexion des comptes. Projet hébergé en Europe (Irlande).</li>
           <li><strong>Resend</strong> : envoi par e-mail du code de connexion, depuis l'adresse noreply@carnetpatte.com. Ce service reçoit votre adresse e-mail et le code pour l'envoyer ; serveurs en Europe (Irlande).</li>
           <li><strong>Cloudflare</strong> : hébergement du site (voir les mentions légales).</li>
+          <li><strong>Le service de notification de votre appareil</strong> (Apple, Google, Microsoft ou Mozilla) : transmet les notifications de rappels si vous les activez. Leur contenu est chiffré.</li>
           <li>La Carte contacte OpenStreetMap quand vous l'utilisez (voir les mentions légales).</li>
         </ul>
         <p>Ces prestataires agissent pour le compte de l'éditeur. Leurs sociétés mères étant établies hors de l'Union européenne, les éventuels transferts de données sont encadrés par les garanties prévues par le RGPD (clauses contractuelles types).</p>

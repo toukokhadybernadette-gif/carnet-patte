@@ -70,6 +70,9 @@ if (etatDonnees) {
   // ----- Écran de bienvenue : 1ʳᵉ visite seulement, sans compte (modules/accueil/bienvenue.js) -----
   if (premiereVisite) import('../modules/accueil/bienvenue.js').then((m) => m.demarrerBienvenue({ premiereVisite })).catch(() => {});
 
+  // ----- Notifications de rappels : chargées seulement si elles ont été activées (ou une désactivation reste à terminer) sur cet appareil -----
+  try { const n = JSON.parse(localStorage.getItem('carnetpatte.notif')); if (n?.actif || n?.aSupprimer) import('./notifications.js').then((m) => m.demarrer()).catch(() => {}); } catch { /* stockage bloqué */ }
+
   // ----- Sauvegarde cloud (Premium) : chargée seulement si elle a été activée sur cet appareil ; sinon rien n'est téléchargé -----
   try { if (JSON.parse(localStorage.getItem('carnetpatte.synchro'))?.actif) import('./synchro.js').then((m) => m.demarrer()).catch(() => {}); } catch { /* stockage bloqué : pas de synchro */ }
 

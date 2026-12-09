@@ -45,6 +45,7 @@ const TESTS = {
   synchro: 'test-synchro.mjs',
   recadrage: 'test-recadrage.mjs',
   bienvenue: 'test-bienvenue.mjs',
+  notifications: 'test-notifications.mjs',
 };
 const MANUELS = new Set(['carte-reel', 'boutique-liens']); // jamais dans « tous les tests » (internet et serveurs publics requis)
 const AUTOMATIQUES = Object.keys(TESTS).filter((t) => !MANUELS.has(t));
@@ -52,6 +53,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 
 // Fichier modifié → tests concernés (première règle qui correspond). Un fichier sans règle est considéré central : on lance tout. [] = sans effet sur les tests.
 const REGLES = [
+  [/^js\/notifications(-config)?\.js$|^modules\/notifications\/|^css\/notifications\.css$|^supabase\/functions\/rappels-push\/|^supabase\/(etape5|verifier-etape5)\.sql$|^NOTIFICATIONS\.md$/, ['notifications', 'compte', 'finitions', '5f', 'sombre', 'etroit']],
   [/^modules\/accueil\/bienvenue\.js$|^css\/bienvenue\.css$/, ['bienvenue', 'finitions', 'refonte', 'sombre', 'etroit']],
   [/^js\/(compte|supabase-config|synchro)\.js$|^modules\/compte\/|^assets\/supabase\/|^supabase\/|^SUPABASE\.md$/, ['compte', 'synchro', 'installable', 'etroit']],
   [/^css\/bulles\.css$/, ['finitions', '5e', '5f', '5g', '5h', 'ferme', 'retouches', 'verre', 'sombre', 'etroit']],

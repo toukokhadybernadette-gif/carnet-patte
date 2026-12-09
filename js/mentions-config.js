@@ -14,7 +14,7 @@ export const EDITEUR = {
 };
 
 /** Date de dernière mise à jour du texte de la page. */
-export const MISE_A_JOUR = 'novembre 2026';
+export const MISE_A_JOUR = 'décembre 2026';
 
 /** Hébergeurs du site. La page affiche celui de l'adresse sur laquelle elle est lue. */
 export const HEBERGEURS = {

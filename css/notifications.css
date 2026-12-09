@@ -1,0 +1,15 @@
+/* ===== Réglages des notifications de rappels (modules/notifications/notifications.js) : carte dans « Rappels » et « Profil » ===== */
+.nt-emplacement:not(:empty) { margin-bottom: var(--cp-espace-4); }
+.nt-carte { display: grid; gap: var(--cp-espace-3); }
+.nt-carte__tete { display: flex; align-items: center; gap: var(--cp-espace-3); }
+.nt-carte__tete h2 { margin: 0; font-size: var(--cp-taille-l, 1.125rem); }
+.nt-carte__icone { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--cp-sauge-verre-fort); color: var(--cp-foret-texte); }
+.nt-carte p { margin: 0; }
+.nt-etat { display: flex; align-items: flex-start; gap: var(--cp-espace-2); color: var(--cp-foret-texte); font-weight: 600; }
+.nt-etat svg { flex: none; margin-top: 2px; }
+.nt-reglage { max-width: 220px; }
+.nt-actions { display: flex; flex-wrap: wrap; gap: var(--cp-espace-2); }
+.nt-guide { border-radius: var(--cp-rayon-carte, 16px); background: var(--cp-verre-fond); border: 1px solid var(--cp-verre-bordure); padding: 12px 16px; }
+.nt-guide summary { cursor: pointer; font-weight: 600; color: var(--cp-foret-texte); }
+.nt-guide__etapes { margin: var(--cp-espace-3) 0 0; padding-left: 1.25rem; display: grid; gap: var(--cp-espace-2); }
+@media (max-width: 560px) { .nt-actions .cp-btn { width: 100%; justify-content: center; } .nt-reglage { max-width: none; } }

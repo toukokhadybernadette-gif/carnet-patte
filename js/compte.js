@@ -89,6 +89,8 @@ export async function utilisateur() {
 
 /** Se déconnecte de CET appareil (les données des animaux ne sont pas touchées). */
 export async function deconnecter() {
+  // Notifications de rappels : cet appareil cesse d'en recevoir pour ce compte (js/notifications.js, chargé seulement si elles ont été activées ici)
+  try { if (localStorage.getItem('carnetpatte.notif')) await (await import('./notifications.js')).retirerCetAppareil(); } catch { /* hors connexion ou stockage bloqué */ }
   try { await (await client()).auth.signOut({ scope: 'local' }); } catch { /* hors connexion : on efface quand même la session locale */ }
   try { localStorage.removeItem(CLE_SESSION); localStorage.removeItem(CLE_ESSAI); } catch { /* stockage bloqué */ }
   window.dispatchEvent(new Event('compte-modifie'));
@@ -133,11 +135,26 @@ export async function exporterMesDonnees() {
     compte: { identifiant: u.id, email: u.email, creeLe: u.creeLe, derniereConnexion: u.derniereConnexion },
     profil: { formule: p.plan, creeLe: p.creeLe },
     listeAttentePremium: attente,
+    ...(await notificationsDuCompte()),
     ...(p.plan === 'premium' || await aDesDonneesCloud() ? { donneesCloud: await (await import('./synchro.js')).exporterCloud(u.id) } : {}),
     remarque: p.plan === 'premium'
       ? 'La section « donneesCloud » contient votre sauvegarde cloud (Premium). Les données restées sur vos appareils sont dans le menu Sauvegarde.'
       : "Vos animaux, soins, pesées et documents ne sont pas stockés sur nos serveurs : ils restent sur votre appareil (menu Sauvegarde pour les exporter).",
   };
+}
+
+/** Les données des notifications de rappels de ce compte (réglages, nombre d'appareils, rappels), seulement s'il y en a : voir supabase/etape5.sql. */
+async function notificationsDuCompte() {
+  try {
+    const c = await client();
+    const [reglages, appareils, rappels] = await Promise.all([
+      c.from('notif_reglages').select('actif, heure, fuseau'),
+      c.from('notif_appareils').select('id', { count: 'exact', head: true }),
+      c.from('notif_rappels').select('soin_id, date, titre, animal, envoye_le').order('date'),
+    ]);
+    if (reglages.error || !reglages.data?.length) return {};
+    return { notificationsRappels: { ...reglages.data[0], appareils: appareils.count ?? 0, rappels: rappels.data ?? [] } };
+  } catch { return {}; } // tables absentes (SQL de l'étape 5 pas encore lancé) ou hors connexion : l'export reste complet pour le reste
 }
 
 /** Reste-t-il quelque chose dans le cloud pour ce compte (par exemple après un retour à la formule gratuite) ? */
@@ -155,5 +172,6 @@ export async function supprimerMonCompte() {
   const { error } = await (await client()).rpc('supprimer_mon_compte');
   if (error) throw error;
   try { localStorage.removeItem('carnetpatte.synchro'); } catch { /* stockage bloqué */ }
+  try { if (localStorage.getItem('carnetpatte.notif')) await (await import('./notifications.js')).oublierApresSuppressionCompte(); } catch { /* le serveur a déjà tout effacé en cascade */ }
   await deconnecter();
 }

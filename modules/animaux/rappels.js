@@ -6,6 +6,7 @@ import { rafraichir } from '../../js/router.js';
 import { icone } from '../../js/icons.js';
 import { bouton, avatar, choix, selecteur, vide, couleurAnimal } from '../../js/composants.js';
 import { brancherCalendrier, boutonCalendrier, rappelsAVenir, PHRASE_DATE } from './calendrier.js';
+import { emplacementNotifications, monter as monterNotifications } from '../notifications/notifications.js';
 import { infosType, classeType, infosEspece, badgeEcheance, statutRappel, ouvrirRappelFait, badgeSoin, libellesSoin, nomCourtSoin, titreSoin } from './commun.js';
 
 /** Tous les rappels en attente, du plus urgent au plus lointain. */
@@ -127,18 +128,21 @@ export function rendre(zone) {
     zone.innerHTML = `
       <div class="cp pg rp-page">
         ${entete}
+        ${emplacementNotifications('rappels')}
         <div class="cp-carte">${vide({
           niveau: 2, icone: 'bell', titre: 'Aucun rappel pour le moment',
           texte: 'Quand vous notez un soin (vaccin, vermifuge…), ajoutez une date de rappel : il apparaîtra ici.',
           action: bouton({ texte: 'Aller à mes animaux', icone: 'paw-print', href: '#/animaux' }),
         })}</div>
       </div>`;
+    monterNotifications(zone);
     return;
   }
 
   zone.innerHTML = `
     <div class="cp pg rp-page">
       ${entete}
+      ${emplacementNotifications('rappels')}
 
       <div class="rp-outils">
         ${choix({ nom: 'rp-statut', legende: 'Afficher', valeur: filtre.statut, classe: 'rp-statuts', options: STATUTS })}
@@ -153,6 +157,7 @@ export function rendre(zone) {
       <div class="rp-groupes" data-groupes></div>
     </div>`;
 
+  monterNotifications(zone);
   const zoneGroupes = zone.querySelector('[data-groupes]');
   const resultat = zone.querySelector('[data-resultat]');
   let limiteFaits = PAS_FAITS;

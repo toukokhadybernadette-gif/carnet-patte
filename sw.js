@@ -62,6 +62,32 @@ self.addEventListener('message', (evenement) => {
   if (evenement.data?.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
+// ----- Notifications de rappels (Web Push) : envoyées par le serveur le jour du rappel (supabase/functions/rappels-push) -----
+// Le message ne contient que ce qu'il faut afficher : { titre, corps, url, tag }. Rien n'est lu dans les données des animaux.
+self.addEventListener('push', (evenement) => {
+  let m = {};
+  try { m = evenement.data?.json() ?? {}; } catch { /* message illisible : on affiche quand même un rappel générique */ }
+  const titre = typeof m.titre === 'string' && m.titre ? m.titre.slice(0, 100) : 'Rappel Carnet Patte';
+  evenement.waitUntil(self.registration.showNotification(titre, {
+    body: typeof m.corps === 'string' ? m.corps.slice(0, 300) : '',
+    tag: typeof m.tag === 'string' ? m.tag.slice(0, 60) : 'rappels',
+    icon: new URL('assets/icons/pwa/icone-192.png', racine).href,
+    badge: new URL('assets/icons/pwa/icone-96.png', racine).href,
+    data: { url: typeof m.url === 'string' && m.url.startsWith('#/') ? m.url : '#/animaux/rappels' },
+  }));
+});
+
+self.addEventListener('notificationclick', (evenement) => {
+  evenement.notification.close();
+  const cible = new URL(evenement.notification.data?.url ?? '#/animaux/rappels', page).href;
+  evenement.waitUntil((async () => {
+    const fenetres = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const ouverte = fenetres.find((f) => f.url.startsWith(racine.href));
+    if (ouverte) { await ouverte.focus(); if ('navigate' in ouverte) { try { await ouverte.navigate(cible); } catch { /* l'appli reste ouverte, sur sa page */ } } return; }
+    await self.clients.openWindow(cible);
+  })());
+});
+
 async function limiter(cache) {
   const cles = await cache.keys();
   for (const cle of cles.slice(0, Math.max(0, cles.length - LIEUX_MAX))) await cache.delete(cle);

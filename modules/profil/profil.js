@@ -13,6 +13,7 @@ import { themeDepuisCouleur, variablesTheme } from '../../js/couleurs-theme.js';
 import { variablesThemeSombre } from '../../js/couleurs-sombre.js';
 import { estInstallee } from '../../js/pwa.js';
 import { estConfigure as comptesActifs } from '../../js/compte.js';
+import { emplacementNotifications, monter as monterNotifications } from '../notifications/notifications.js';
 
 const ligne = ({ icone: i, titre, texte, href, bientot }) => `
   <li><a class="cp-liste__ligne cp-liste__ligne--lien" href="${href}">
@@ -111,6 +112,8 @@ export function rendre(zone) {
 
       ${alerte({ type: 'info', titre: 'Un compte est facultatif', texte: 'Avec ou sans compte, vos animaux, soins et pesées sont enregistrés sur cet appareil. La sauvegarde et la synchronisation en ligne sont réservées à la formule Premium (pas encore ouverte au public) : en attendant, pensez à faire une sauvegarde de temps en temps.' })}
 
+      ${emplacementNotifications('profil')}
+
       <section class="pg-section" aria-labelledby="pf-donnees">
         <div class="pg-section__tete"><h2 id="pf-donnees">Mes données</h2></div>
         <ul class="cp-liste">${ligne({ icone: 'save', titre: 'Sauvegarde', texte: 'Exporter, importer ou effacer vos données.', href: '#/donnees' })}</ul>
@@ -131,6 +134,8 @@ export function rendre(zone) {
 
       ${ligneBientot()}
     </div>`;
+
+  monterNotifications(zone); // réglages des notifications de rappels (seulement si les comptes et la clé publique sont configurés)
 
   // Apparence : changement immédiat, gardé sur l'appareil
   zone.querySelector('.pf-mode').addEventListener('change', (e) => {
