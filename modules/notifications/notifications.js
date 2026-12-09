@@ -101,6 +101,7 @@ function texteErreur(e) {
   const t = String(e?.message ?? '');
   if (/permission_refusee/.test(t)) return 'Notifications refusées : autorisez-les dans les réglages de votre appareil, puis réessayez.';
   if (/non_pret/.test(t)) return "Cet appareil ne peut pas encore recevoir de notifications (voir les explications ci-dessus).";
+  if (/endpoint_invalide/.test(t)) return "Ce navigateur n'utilise pas un service de notification pris en charge : les notifications ne peuvent pas y être activées.";
   if (/non connecté/.test(t)) return 'Connectez-vous à votre compte pour activer les notifications.';
   return messageErreur(e);
 }

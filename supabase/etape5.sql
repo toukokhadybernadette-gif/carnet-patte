@@ -23,7 +23,8 @@ create table if not exists public.notif_reglages (
 create table if not exists public.notif_appareils (
   id       uuid        primary key default gen_random_uuid(),
   user_id  uuid        not null references auth.users (id) on delete cascade,
-  endpoint text        not null unique check (endpoint ~ '^https://' and char_length(endpoint) <= 1000),
+  -- Seulement les VRAIS services Web Push (Apple, Google, Mozilla, Microsoft) : jamais une adresse quelconque que le serveur irait appeler (SSRF)
+  endpoint text        not null unique check (char_length(endpoint) <= 1000 and endpoint ~* '^https://(web\.push\.apple\.com|fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|([a-z0-9-]+\.)+notify\.windows\.com)(:443)?/'),
   p256dh   text        not null check (char_length(p256dh) between 1 and 200),
   auth     text        not null check (char_length(auth) between 1 and 100),
   cree_le  timestamptz not null default now()
@@ -65,6 +66,8 @@ begin
   if uid is null then raise exception 'non connecté' using errcode = '28000'; end if;
   if p_heure is null or p_heure not between 0 and 23 then raise exception 'heure_invalide' using errcode = 'P0001'; end if;
   if not exists (select 1 from pg_catalog.pg_timezone_names where name = p_fuseau) then raise exception 'fuseau_invalide' using errcode = 'P0001'; end if;
+  -- Services Web Push reconnus seulement (même règle que la contrainte de la table et que l'Edge Function) : le nom de domaine doit être EXACT et suivi de « / »
+  if p_endpoint is null or char_length(p_endpoint) > 1000 or p_endpoint !~* '^https://(web\.push\.apple\.com|fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|([a-z0-9-]+\.)+notify\.windows\.com)(:443)?/' then raise exception 'endpoint_invalide' using errcode = 'P0001'; end if;
   insert into public.notif_reglages (user_id, actif, heure, fuseau, maj_le) values (uid, true, p_heure, p_fuseau, now())
     on conflict (user_id) do update set actif = true, heure = excluded.heure, fuseau = excluded.fuseau, maj_le = now();
   -- Un appareil appartient au dernier compte qui l'enregistre (même navigateur, autre compte)

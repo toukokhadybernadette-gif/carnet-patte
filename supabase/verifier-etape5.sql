@@ -42,3 +42,6 @@ select (select count(*) from public.notif_reglages) as comptes_actifs, (select c
 -- select (select count(*) from public.notif_reglages  where user_id = (select id from auth.users where email = 'VOTRE@ADRESSE')) as reglages,
 --        (select count(*) from public.notif_appareils where user_id = (select id from auth.users where email = 'VOTRE@ADRESSE')) as appareils,
 --        (select count(*) from public.notif_rappels   where user_id = (select id from auth.users where email = 'VOTRE@ADRESSE')) as rappels;
+
+-- 12. La contrainte sur les adresses d'envoi : la définition doit citer web.push.apple.com, fcm.googleapis.com, updates.push.services.mozilla.com et notify.windows.com
+select conname, pg_get_constraintdef(oid) as regle from pg_constraint where conrelid = 'public.notif_appareils'::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%endpoint%';

@@ -5,6 +5,7 @@ Tant que la clé publique de `js/notifications-config.js` est vide, **rien n'app
 
 Comment ça marche : l'appli envoie au serveur, **seulement si on active les notifications**, la date, le titre du rappel et le nom de l'animal (table `notif_rappels`).
 Chaque heure, `pg_cron` appelle l'Edge Function `rappels-push`, qui envoie les notifications dues par Web Push.
+Seules les adresses d'envoi des vrais services Web Push (Apple, Google, Mozilla, Microsoft) sont acceptées : par la base (erreur `endpoint_invalide`) et de nouveau par la fonction avant chaque envoi.
 Détail de ce qui est stocké : `supabase/etape5.sql` et la page Confidentialité de l'appli.
 
 ## À faire une seule fois (dans cet ordre)

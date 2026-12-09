@@ -35,6 +35,25 @@ export function composerNotification(rappels, jour) {
 /** Le service de notification dit que l'appareil n'existe plus (désinstallé, permission retirée) : on l'oublie. */
 export const appareilDisparu = (statut) => statut === 404 || statut === 410;
 
+const SERVICES_PUSH = ['web.push.apple.com', 'fcm.googleapis.com', 'updates.push.services.mozilla.com'];
+
+/**
+ * L'adresse d'envoi d'un appareil est-elle celle d'un VRAI service Web Push (Apple, Google, Mozilla, Microsoft) ?
+ * Le serveur ne doit jamais appeler une adresse quelconque (SSRF) : https, aucun identifiant, port 443, nom de domaine EXACT
+ * (ou un sous-domaine de notify.windows.com). Même règle que supabase/etape5.sql (contrainte de la table et fonction activer_notifications).
+ */
+export function endpointAutorise(endpoint) {
+  if (typeof endpoint !== 'string' || endpoint.length > 1000) return false;
+  let u;
+  try { u = new URL(endpoint); } catch { return false; }
+  if (u.protocol !== 'https:' || u.username || u.password || (u.port && u.port !== '443')) return false;
+  const h = u.hostname.toLowerCase();
+  // Le nom de domaine, tel qu'il est ÉCRIT, doit être suivi d'un « / » (ou de « :443/ ») : refuse l'antislash, le « @ » et toute écriture que le navigateur lirait autrement
+  const ecrit = endpoint.toLowerCase();
+  if (!ecrit.startsWith(`https://${h}/`) && !ecrit.startsWith(`https://${h}:443/`)) return false;
+  return SERVICES_PUSH.includes(h) || (h.endsWith('.notify.windows.com') && /^([a-z0-9-]+\.)+notify\.windows\.com$/.test(h));
+}
+
 /** Comparaison en temps constant (secret de l'appel horaire). */
 export function memeSecret(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length === 0 || a.length !== b.length) return false;

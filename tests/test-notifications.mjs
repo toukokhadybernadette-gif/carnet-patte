@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ouvrirEdge, dort, jour } from './outil-cdp.mjs';
 import { listerFichiers } from '../outils/preparer-sw.mjs';
-import { heureLocale, rappelsAEnvoyer, composerNotification, appareilDisparu, memeSecret } from '../supabase/functions/rappels-push/logique.js';
+import { heureLocale, rappelsAEnvoyer, composerNotification, appareilDisparu, memeSecret, endpointAutorise } from '../supabase/functions/rappels-push/logique.js';
 
 const [S, , TAG] = process.argv.slice(2);
 const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -40,6 +40,20 @@ verifier(six.titre === '6 rappels aujourd\'hui' && six.corps.includes('et 2 autr
 verifier(appareilDisparu(410) && appareilDisparu(404) && !appareilDisparu(500) && !appareilDisparu(201), 'appareil disparu : 404 et 410 seulement');
 verifier(memeSecret('abc', 'abc') && !memeSecret('abc', 'abd') && !memeSecret('abc', 'ab') && !memeSecret('', '') && !memeSecret(undefined, 'a'), 'secret de l’appel horaire : comparaison stricte, un secret vide n’est jamais accepté');
 
+// Les adresses d'envoi : seulement les vrais services Web Push (la même liste sert à la règle SQL, vérifiée plus bas)
+const CAS_ENDPOINTS = [
+  ['https://web.push.apple.com/QGxkjf8s', true], ['https://fcm.googleapis.com/fcm/send/abc:123', true], ['https://fcm.googleapis.com/wp/xyz', true],
+  ['https://updates.push.services.mozilla.com/wpush/v2/gAAAA', true], ['https://wns2-par02p.notify.windows.com/w/?token=BQYAAA', true], ['https://par02p.notify.windows.com/w/?token=x', true],
+  ['https://WEB.PUSH.APPLE.COM/x', true], ['https://web.push.apple.com:443/x', true],
+  ['http://web.push.apple.com/x', false], ['https://web.push.apple.com.pirate.com/x', false], ['https://pirate.com/web.push.apple.com/x', false],
+  ['https://web.push.apple.com@pirate.com/x', false], ['https://pirate.com@fcm.googleapis.com/x', false], ['https://fcm.googleapis.com:8443/x', false],
+  ['https://notify.windows.com/x', false], ['https://pirate-notify.windows.com.pirate.com/x', false], ['https://xnotify.windows.com/x', false], ['https://windows.com/x', false],
+  ['https://evilfcm.googleapis.com/x', false], ['https://googleapis.com/x', false], ['https://127.0.0.1/x', false], ['https://localhost/x', false],
+  ['https://web.push.apple.com', false], ['https://fcm.googleapis.com\\@pirate.com/x', false], ['ftp://web.push.apple.com/x', false], ['', false], [null, false], [undefined, false], ['https://' + 'a'.repeat(1001), false],
+];
+const mauvaisJs = CAS_ENDPOINTS.filter(([e, ok]) => endpointAutorise(e) !== ok).map(([e]) => String(e).slice(0, 50));
+verifier(mauvaisJs.length === 0, `adresses d'envoi : ${CAS_ENDPOINTS.length} cas (vrais services acceptés, domaines pièges refusés) en JavaScript${mauvaisJs.length ? ' → ' + mauvaisJs.join(' | ') : ''}`);
+
 // ===== B. SQL et site (fichiers) =====
 log('--- B. SQL et fichiers du site ---');
 const sql = fs.readFileSync(path.join(RACINE, 'supabase/etape5.sql'), 'utf8');
@@ -49,6 +63,16 @@ for (const t of ['notif_reglages', 'notif_appareils', 'notif_rappels']) {
 }
 verifier(!/\bto anon\b/i.test(sql.replace(/revoke[^;]*;/gi, '')) && /revoke all on public\.notif_reglages, public\.notif_appareils, public\.notif_rappels from public, anon, authenticated/.test(sql), 'rien pour anon : droits retirés puis seulement « select » pour authenticated');
 verifier(!/grant\s+(insert|update|delete|all)[^;]*to authenticated/i.test(sql), 'aucune écriture directe pour authenticated (tout passe par les fonctions)');
+const regexSql = sql.match(/endpoint ~\* '([^']+)'/)?.[1];
+const reSql = regexSql ? new RegExp(regexSql, 'i') : null;
+const mauvaisSql = reSql ? CAS_ENDPOINTS.filter(([e, ok]) => (typeof e === 'string' && e.length <= 1000 && reSql.test(e)) !== ok).map(([e]) => String(e).slice(0, 50)) : ['règle introuvable'];
+verifier(mauvaisSql.length === 0, `la règle SQL de etape5.sql donne les mêmes réponses que celle du serveur d'envoi sur les ${CAS_ENDPOINTS.length} cas${mauvaisSql.length ? ' → ' + mauvaisSql.join(' | ') : ''}`);
+const ctrlSql = sql.match(/p_endpoint !~\* '([^']+)'/)?.[1];
+verifier(ctrlSql === regexSql && /raise exception 'endpoint_invalide'/.test(sql), 'activer_notifications refuse un endpoint inconnu (« endpoint_invalide »), avec la MÊME règle que la contrainte de la table');
+verifier(/endpoint text\s+not null unique check \(char_length\(endpoint\) <= 1000 and endpoint ~\*/.test(sql), 'la table notif_appareils refuse aussi toute adresse qui n’est pas un service Web Push (contrainte check)');
+verifier(['web\\.push\\.apple\\.com', 'fcm\\.googleapis\\.com', 'updates\\.push\\.services\\.mozilla\\.com', 'notify\\.windows\\.com'].every((h) => (regexSql ?? '').includes(h)), 'les 4 services sont dans la règle SQL : Apple, Google, Mozilla, Microsoft');
+const fonction0 = fs.readFileSync(path.join(RACINE, 'supabase/functions/rappels-push/index.ts'), 'utf8');
+verifier(/endpointAutorise\(a\.endpoint\)/.test(fonction0) && fonction0.indexOf('endpointAutorise(a.endpoint)') < fonction0.indexOf('webpush.sendNotification'), 'Edge Function : l’adresse est contrôlée AVANT chaque envoi');
 verifier(/revoke execute on function public\.activer_notifications[\s\S]*?from public, anon;/.test(sql) && /grant execute on function public\.activer_notifications[\s\S]*?to authenticated;/.test(sql), 'les fonctions de l’appli : authenticated seulement');
 verifier(/revoke execute on function public\.entretien_notif\(\) from public, anon, authenticated/.test(sql), 'entretien_notif : personne');
 verifier(/set search_path = ''/.test(sql) && !/search_path = public/.test(sql), 'fonctions security definer avec search_path vide');
@@ -94,6 +118,7 @@ const faux = http.createServer((req, res) => {
     if (url.pathname.startsWith('/rest/v1/rpc/')) {
       const nom = url.pathname.split('/').pop();
       if (serveur.rpcEnPanne && nom === 'desactiver_notifications') return json(500, { code: 'XX000', message: 'panne simulée' });
+      if (nom === 'activer_notifications' && !reSql.test(b.p_endpoint ?? '')) return json(400, { code: 'P0001', message: 'endpoint_invalide' });
       if (nom === 'activer_notifications') { serveur.actif = true; res.writeHead(204, cors).end(); return; }
       if (nom === 'remplacer_rappels_notif') { serveur.rappels = b.p_rappels; return json(200, b.p_rappels.length); }
       if (nom === 'desactiver_notifications') { serveur.actif = false; serveur.rappels = null; res.writeHead(204, cors).end(); return; }
@@ -133,7 +158,7 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
     const faire = (endpoint) => ({ endpoint, toJSON: () => ({ endpoint, keys: { p256dh: 'P256DH_TEST', auth: 'AUTH_TEST' } }), unsubscribe: async () => { const e = lire(); e.endpoint = null; ecrire(e); return true; } });
     if (window.PushManager) {
       PushManager.prototype.getSubscription = async function () { const e = lire(); return e.endpoint ? faire(e.endpoint) : null; };
-      PushManager.prototype.subscribe = async function (o) { const e = lire(); e.endpoint = 'https://push.exemple.test/abonnement-123'; e.longueurCle = o.applicationServerKey.length; ecrire(e); return faire(e.endpoint); };
+      PushManager.prototype.subscribe = async function (o) { const e = lire(); e.endpoint = e.endpointFourni || 'https://fcm.googleapis.com/fcm/send/abonnement-123'; e.longueurCle = o.applicationServerKey.length; ecrire(e); return faire(e.endpoint); };
     }
     if (localStorage.getItem('__testinstallee')) Object.defineProperty(navigator, 'standalone', { get: () => true, configurable: true });
   } catch (e) { /* page sans stockage */ }
@@ -206,9 +231,9 @@ log('--- G. Activation ---');
 await aller('#/animaux/rappels'); await dort(600);
 await clic('[data-notif-activer]', 2500);
 const p1 = await push();
-verifier(p1?.demandes === 1 && p1.permission === 'granted' && p1.endpoint === 'https://push.exemple.test/abonnement-123' && p1.longueurCle === 65, 'la permission est demandée UNE fois, au clic ; abonnement créé avec la clé publique (65 octets)');
+verifier(p1?.demandes === 1 && p1.permission === 'granted' && p1.endpoint === 'https://fcm.googleapis.com/fcm/send/abonnement-123' && p1.longueurCle === 65, 'la permission est demandée UNE fois, au clic ; abonnement créé avec la clé publique (65 octets)');
 const act = appels('activer_notifications')[0]?.corps;
-verifier(act?.p_heure === 9 && typeof act.p_fuseau === 'string' && act.p_fuseau.length > 2 && act.p_endpoint === 'https://push.exemple.test/abonnement-123' && act.p_p256dh === 'P256DH_TEST' && act.p_auth === 'AUTH_TEST', 'le serveur reçoit : heure 9, fuseau, adresse d’envoi de l’appareil');
+verifier(act?.p_heure === 9 && typeof act.p_fuseau === 'string' && act.p_fuseau.length > 2 && act.p_endpoint === 'https://fcm.googleapis.com/fcm/send/abonnement-123' && act.p_p256dh === 'P256DH_TEST' && act.p_auth === 'AUTH_TEST', 'le serveur reçoit : heure 9, fuseau, adresse d’envoi de l’appareil');
 verifier(/^Bearer /.test(appels('activer_notifications')[0]?.autorisation ?? ''), 'l’appel est fait avec le jeton du compte connecté');
 const liste = serveur.rappels ?? [];
 verifier(liste.length === 2 && liste.map((x) => x.soin_id).sort().join() === 's-auj,s-futur', 'seuls les rappels à venir, non faits, d’un animal existant sont envoyés (pas le passé, pas le fait, pas l’orphelin)');
@@ -262,6 +287,13 @@ verifier(await ev(`!!document.querySelector('.cp-notif--erreur')`), 'un message 
 await recharger('#/animaux/rappels');
 verifier((await texte('[data-notifications]')).includes('bloquées') && !(await bouton('activer')), 'permission bloquée : explication, pas de bouton inutile');
 await reglerPush({});
+await reglerPush({ endpointFourni: 'https://pirate.example.com/web.push.apple.com/x' });
+await recharger('#/animaux/rappels');
+const avantPirate = appels('activer_notifications').length;
+await clic('[data-notif-activer]', 2000);
+verifier(appels('activer_notifications').length === avantPirate + 1 && serveur.actif === false && (await etatNotif()) === null && (await push())?.endpoint === null, 'endpoint inconnu : refusé par le serveur, l’appareil est désabonné, rien n’est gardé');
+verifier((await ev(`document.querySelector('.cp-notif--erreur')?.innerText ?? ''`)).includes('service de notification'), 'et un message clair l’explique');
+await reglerPush({});
 await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1', platform: 'iPhone' });
 await recharger('#/animaux/rappels');
 const guide = await texte('[data-notifications]');
@@ -283,7 +315,7 @@ await clic('[data-notif-activer]', 2500);
 verifier(serveur.actif === true && (await etatNotif())?.actif === true, 'réactivées pour le test de déconnexion');
 await ev(`import('/js/compte.js').then((m) => m.deconnecter())`); await dort(1200);
 const retrait = appels('retirer_appareil').at(-1);
-verifier(retrait?.corps?.p_endpoint === 'https://push.exemple.test/abonnement-123' && (await etatNotif()) === null && (await push())?.endpoint === null, 'déconnexion : l’appareil est retiré du serveur, désabonné, état local effacé');
+verifier(retrait?.corps?.p_endpoint === 'https://fcm.googleapis.com/fcm/send/abonnement-123' && (await etatNotif()) === null && (await push())?.endpoint === null, 'déconnexion : l’appareil est retiré du serveur, désabonné, état local effacé');
 await ev(`localStorage.setItem('carnetpatte.notif', JSON.stringify({ actif: true, heure: 9, endpoint: 'https://push.exemple.test/x' }))`);
 await ev(`import('/js/notifications.js').then((m) => m.oublierApresSuppressionCompte())`); await dort(400);
 verifier((await etatNotif()) === null, 'compte supprimé : l’état local des notifications est oublié (le serveur efface tout en cascade)');

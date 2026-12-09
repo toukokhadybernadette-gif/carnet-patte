@@ -9,7 +9,7 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3.6.7';
-import { appareilDisparu, composerNotification, heureLocale, memeSecret, rappelsAEnvoyer } from './logique.js';
+import { appareilDisparu, composerNotification, endpointAutorise, heureLocale, memeSecret, rappelsAEnvoyer } from './logique.js';
 
 const reponse = (corps: unknown, status = 200) => new Response(JSON.stringify(corps), { status, headers: { 'Content-Type': 'application/json' } });
 const jourISO = (d: Date) => d.toISOString().slice(0, 10);
@@ -37,7 +37,7 @@ Deno.serve(async (req) => {
     base.from('notif_appareils').select('id, user_id, endpoint, p256dh, auth').in('user_id', ids),
   ]);
 
-  let envoyes = 0; let comptes = 0; let retires = 0; let echecs = 0;
+  let envoyes = 0; let comptes = 0; let retires = 0; let echecs = 0; let refuses = 0;
   for (const r of reglages ?? []) {
     const aEnvoyer = rappelsAEnvoyer(r, (rappels ?? []).filter((x) => x.user_id === r.user_id), maintenant);
     const siens = (appareils ?? []).filter((a) => a.user_id === r.user_id);
@@ -45,6 +45,8 @@ Deno.serve(async (req) => {
     const charge = JSON.stringify(composerNotification(aEnvoyer, heureLocale(maintenant, r.fuseau).jour));
     let reussi = false;
     for (const a of siens) {
+      // Jamais d'appel vers une adresse qui n'est pas un vrai service Web Push (la base l'interdit déjà : double contrôle) ; la ligne douteuse est supprimée
+      if (!endpointAutorise(a.endpoint)) { await base.from('notif_appareils').delete().eq('id', a.id); refuses++; continue; }
       try {
         await webpush.sendNotification({ endpoint: a.endpoint, keys: { p256dh: a.p256dh, auth: a.auth } }, charge, { TTL: 6 * 3600, urgency: 'normal' });
         reussi = true; envoyes++;
@@ -57,5 +59,5 @@ Deno.serve(async (req) => {
       await base.from('notif_rappels').update({ envoye_le: maintenant.toISOString() }).eq('user_id', r.user_id).in('soin_id', aEnvoyer.map((x) => x.soin_id));
     }
   }
-  return reponse({ comptes, envoyes, retires, echecs });
+  return reponse({ comptes, envoyes, retires, echecs, refuses });
 });
