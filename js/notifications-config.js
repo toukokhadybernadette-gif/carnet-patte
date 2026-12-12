@@ -4,4 +4,4 @@
 //
 // Tant que cette valeur est vide, l'appli n'affiche aucun réglage de notifications et ne demande jamais rien au navigateur.
 
-export const VAPID_PUBLIQUE = '';
+export const VAPID_PUBLIQUE = 'BHurnDeBKNo65TCJV4cvCvqqARMTywifvM41qSEOkqQbjlkWRbJlFcngunfvOw2bND6PngZk8r977gdQoFcskOE';
