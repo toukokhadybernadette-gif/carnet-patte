@@ -56,6 +56,9 @@ create policy "notif_rappels : lire les siens" on public.notif_rappels for selec
 
 revoke all on public.notif_reglages, public.notif_appareils, public.notif_rappels from public, anon, authenticated;
 grant select on public.notif_reglages, public.notif_appareils, public.notif_rappels to authenticated;
+-- L'Edge Function « rappels-push » (clé de service) lit les rappels et les réglages, marque les rappels envoyés et oublie les appareils disparus :
+-- sans ces droits explicites elle ne voit aucune ligne (réponse {"comptes":0,"envoyes":0}). anon et authenticated n'ont toujours aucune écriture.
+grant select, insert, update, delete on public.notif_reglages, public.notif_appareils, public.notif_rappels to service_role;
 
 -- ===== 3. Fonctions appelées par l'appli (connecté obligatoire) =====
 -- 3a. Activer : réglages + cet appareil (au plus 10 appareils par compte : les plus anciens sont retirés)

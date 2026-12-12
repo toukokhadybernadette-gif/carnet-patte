@@ -11,6 +11,11 @@ select table_name, grantee, privilege_type from information_schema.role_table_gr
 where table_schema = 'public' and table_name in ('notif_reglages', 'notif_appareils', 'notif_rappels') and grantee in ('anon', 'authenticated')
 order by table_name, grantee, privilege_type;
 
+-- 3 bis. Le serveur d'envoi (service_role) a les 4 droits (select, insert, update, delete) sur les 3 tables : 12 lignes attendues
+select table_name, grantee, privilege_type from information_schema.role_table_grants
+where table_schema = 'public' and table_name in ('notif_reglages', 'notif_appareils', 'notif_rappels') and grantee = 'service_role' and privilege_type in ('SELECT', 'INSERT', 'UPDATE', 'DELETE')
+order by table_name, privilege_type;
+
 -- 4. Qui peut appeler les fonctions : les 5 fonctions de l'appli = authenticated seulement (anon = false) ; entretien_notif = personne
 select p.proname as fonction, r.rolname as role, has_function_privilege(r.oid, p.oid, 'execute') as peut_executer
 from pg_proc p cross join pg_roles r
