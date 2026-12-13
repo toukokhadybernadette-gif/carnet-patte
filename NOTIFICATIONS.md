@@ -76,3 +76,7 @@ curl -X POST https://tiqtmoyxxqzabgaaiwfa.supabase.co/functions/v1/rappels-push 
 - Un appareil dont la permission est retirée dans les réglages du téléphone est oublié par le serveur au premier envoi refusé (erreur 404 ou 410).
 - Les notifications partent à une **heure entière** et le jour du rappel ; un rappel créé après l'heure choisie est envoyé à l'heure pleine suivante, le même jour.
 - iPhone : uniquement l'appli installée sur l'écran d'accueil, iOS 16.4 ou plus (limite d'Apple).
+
+## Notification de test
+
+Le bouton « Envoyer une notification de test » (carte « Notifications de rappels », quand elles sont activées) envoie d'abord la liste des rappels au serveur, puis appelle la fonction `rappels-push` avec `{ "test": true }` et le jeton de l'utilisateur. La fonction vérifie le jeton, n'écrit qu'aux appareils de ce compte, et `reserver_test_notif` (etape5.sql) limite à 5 essais par heure. Il faut donc relancer `etape5.sql` puis redéployer la fonction (commande ci-dessus). Une erreur de synchronisation des rappels est gardée sur l'appareil et affichée dans la carte.

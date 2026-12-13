@@ -73,11 +73,36 @@ export async function synchroniserRappels({ force = false } = {}) {
   if (!local.actif || !(await utilisateur())) return false;
   const liste = await rappelsANotifier();
   const empreinte = JSON.stringify(liste);
-  if (!force && local.derniere === empreinte) return false;
-  const { error } = await (await clientSupabase()).rpc('remplacer_rappels_notif', { p_rappels: liste });
-  if (error) throw error;
-  ecrire({ derniere: empreinte });
+  if (!force && local.derniere === empreinte && !local.erreurSynchro) return false;
+  try {
+    const { error } = await (await clientSupabase()).rpc('remplacer_rappels_notif', { p_rappels: liste });
+    if (error) throw error;
+  } catch (e) {
+    // L'échec est GARDÉ (et montré dans la carte) : avant, il disparaissait en silence et on croyait les rappels envoyés
+    ecrire({ erreurSynchro: String(e?.code ? `${e.code} ${e.message ?? ''}` : (e?.message ?? e)).trim().slice(0, 160), derniere: null });
+    throw e;
+  }
+  ecrire({ derniere: empreinte, erreurSynchro: null, synchroLe: Date.now(), synchroNb: liste.length });
   return true;
+}
+
+/**
+ * Envoie tout de suite une notification de test à CET utilisateur (ses propres appareils seulement ; quelques essais par heure, contrôlé par le serveur).
+ * Envoie d'abord la liste des rappels, pour que le test vérifie aussi ce chemin. Retourne { envoyes, rappels, erreurSynchro }.
+ */
+export async function envoyerTest() {
+  if (!(await utilisateur())) throw new Error('non connecté');
+  let erreurSynchro = null;
+  try { await synchroniserRappels({ force: true }); } catch (e) { erreurSynchro = e; }
+  const { data, error } = await (await clientSupabase()).functions.invoke('rappels-push', { body: { test: true } });
+  if (error) {
+    const statut = error.context?.status;
+    if (statut === 429) throw new Error('trop_de_tests');
+    if (statut === 404) throw new Error('aucun_appareil');
+    throw error;
+  }
+  if (!data?.envoyes) throw new Error('envoi_refuse');
+  return { envoyes: data.envoyes, rappels: lire().synchroNb ?? 0, erreurSynchro };
 }
 
 /** À appeler au clic : demande la permission, enregistre cet appareil, envoie les rappels. Lève une erreur claire sinon. */
@@ -140,6 +165,7 @@ function suivreLesChangements() {
   const envoyer = () => synchroniserRappels().catch(() => { /* hors connexion : réessayé au prochain changement */ });
   window.addEventListener('donnees-modifiees', () => { clearTimeout(minuteur); minuteur = setTimeout(envoyer, 2000); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') envoyer(); });
+  window.addEventListener('online', envoyer);
 }
 
 /** Lancé au démarrage si les notifications sont actives (ou si une désactivation reste à terminer). */

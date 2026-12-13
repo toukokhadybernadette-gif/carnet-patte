@@ -20,6 +20,9 @@ create table if not exists public.notif_reglages (
   maj_le  timestamptz not null default now()
 );
 
+-- Limite des notifications de test : les heures des derniers envois (voir reserver_test_notif, section 3f)
+alter table public.notif_reglages add column if not exists tests_le timestamptz[] not null default '{}';
+
 create table if not exists public.notif_appareils (
   id       uuid        primary key default gen_random_uuid(),
   user_id  uuid        not null references auth.users (id) on delete cascade,
@@ -148,6 +151,22 @@ revoke execute on function public.activer_notifications(smallint, text, text, te
   public.remplacer_rappels_notif(jsonb), public.desactiver_notifications(), public.retirer_appareil(text) from public, anon;
 grant execute on function public.activer_notifications(smallint, text, text, text, text), public.regler_notifications(smallint, text),
   public.remplacer_rappels_notif(jsonb), public.desactiver_notifications(), public.retirer_appareil(text) to authenticated;
+
+-- 3f. Notification de test : au plus 5 par heure et par compte. Appelée SEULEMENT par l'Edge Function (clé de service), après avoir vérifié le jeton de l'utilisateur.
+create or replace function public.reserver_test_notif(p_user uuid) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare recents timestamptz[];
+begin
+  select coalesce(array_agg(t), '{}') into recents from public.notif_reglages r, unnest(r.tests_le) as t
+    where r.user_id = p_user and t > now() - interval '1 hour';
+  if not exists (select 1 from public.notif_reglages where user_id = p_user and actif) then return false; end if;
+  if coalesce(array_length(recents, 1), 0) >= 5 then return false; end if;
+  update public.notif_reglages set tests_le = recents || now() where user_id = p_user;
+  return true;
+end;
+$$;
+revoke execute on function public.reserver_test_notif(uuid) from public, anon, authenticated;
+grant execute on function public.reserver_test_notif(uuid) to service_role;
 
 -- ===== 4. Entretien (chaque nuit) : rappels passés depuis plus de 7 jours effacés =====
 create or replace function public.entretien_notif() returns void

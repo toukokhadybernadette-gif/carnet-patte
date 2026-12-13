@@ -92,7 +92,7 @@ verifier(/Deno\.env\.get\('VAPID_PRIVATE_KEY'\)/.test(fonction) && /memeSecret\(
 
 // ===== C. Faux serveur Supabase et faux Web Push =====
 const journal = [];
-const serveur = { rpcEnPanne: false, rappels: null, actif: false };
+const serveur = { rpcEnPanne: false, rappels: null, actif: false, rappelsEnPanne: false, test: { statut: 200, appels: [] } };
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const session = (email, expiresIn = 3600) => {
   const exp = Math.floor(Date.now() / 1000) + expiresIn;
@@ -108,6 +108,7 @@ const faux = http.createServer((req, res) => {
     let b = {}; try { b = JSON.parse(corps || '{}'); } catch { /* corps vide */ }
     const json = (code, o) => res.writeHead(code, { ...cors, 'Content-Type': 'application/json' }).end(JSON.stringify(o));
     if (url.pathname.startsWith('/rest/v1/rpc/')) journal.push({ rpc: url.pathname.split('/').pop(), corps: b, brut: corps, autorisation: req.headers.authorization });
+    if (url.pathname === '/functions/v1/rappels-push') { serveur.test.appels.push({ corps: b, autorisation: req.headers.authorization }); return json(serveur.test.statut, serveur.test.statut === 200 ? { envoyes: 1, echecs: 0 } : { erreur: 'x' }); }
     if (url.pathname === '/auth/v1/otp') return json(200, {});
     if (url.pathname === '/auth/v1/verify') return b.token === '123456' ? json(200, session(b.email)) : json(403, { code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' });
     if (url.pathname === '/auth/v1/token') return json(200, session('ok@exemple.fr'));
@@ -120,6 +121,7 @@ const faux = http.createServer((req, res) => {
       if (serveur.rpcEnPanne && nom === 'desactiver_notifications') return json(500, { code: 'XX000', message: 'panne simulée' });
       if (nom === 'activer_notifications' && !reSql.test(b.p_endpoint ?? '')) return json(400, { code: 'P0001', message: 'endpoint_invalide' });
       if (nom === 'activer_notifications') { serveur.actif = true; res.writeHead(204, cors).end(); return; }
+      if (nom === 'remplacer_rappels_notif' && serveur.rappelsEnPanne) return json(400, { code: 'P0001', message: 'notifications_inactives' });
       if (nom === 'remplacer_rappels_notif') { serveur.rappels = b.p_rappels; return json(200, b.p_rappels.length); }
       if (nom === 'desactiver_notifications') { serveur.actif = false; serveur.rappels = null; res.writeHead(204, cors).end(); return; }
       res.writeHead(204, cors).end(); return;
@@ -260,6 +262,26 @@ const avantRecharge = appels('remplacer_rappels_notif').length;
 await recharger('#/profil');
 verifier(await ev(`document.querySelector('[data-notifications]').innerText.includes('Activées sur cet appareil')`) && (await ev(`document.querySelector('#nt-heure').value`)) === '14', 'après rechargement (Profil) : toujours activées, heure 14 h');
 verifier(appels('remplacer_rappels_notif').length === avantRecharge, 'rien n’a changé : aucun renvoi inutile au serveur');
+
+// ===== H2. Notification de test et erreur de synchronisation visible =====
+log('--- H2. Test et erreur visible ---');
+verifier(await bouton('test'), 'la carte « Activées » propose « Envoyer une notification de test »');
+const avantTest = appels('remplacer_rappels_notif').length;
+await clic('[data-notif-test]', 1800);
+verifier(serveur.test.appels.length === 1 && serveur.test.appels[0].corps?.test === true && /^Bearer /.test(serveur.test.appels[0].autorisation ?? ''), 'le test appelle la fonction du serveur avec le jeton du compte et { test: true }');
+verifier(appels('remplacer_rappels_notif').length === avantTest + 1, 'le test envoie d’abord la liste des rappels');
+serveur.test.statut = 429;
+await clic('[data-notif-test]', 1500);
+verifier(await ev(`document.body.innerText.includes('plusieurs tests')`), 'trop d’essais (429) : message clair');
+serveur.test.statut = 200;
+serveur.rappelsEnPanne = true;
+await ev(`import('/js/storage.js').then((m) => m.ajouter('soins', { animalId: 'a2', type: 'vaccin', titre: 'Rage', date: '${jour(0)}', notes: '', rappel: '${jour(40)}', rappelFait: false }))`); await dort(3200);
+verifier(/notifications_inactives/.test((await etatNotif())?.erreurSynchro ?? ''), 'une synchro refusée par le serveur est GARDÉE (plus d’échec silencieux)');
+await recharger('#/animaux/rappels');
+verifier(await ev(`document.querySelector('[data-notifications]').innerText.includes('pas pu être envoyés')`), 'la carte affiche l’erreur de synchro');
+serveur.rappelsEnPanne = false;
+await recharger('#/animaux/rappels'); await dort(1500);
+verifier(!(await etatNotif())?.erreurSynchro && serveur.rappels.length === 3, 'serveur rétabli : la liste est renvoyée au lancement et l’erreur disparaît');
 
 // ===== I. Désactivation =====
 log('--- I. Désactivation ---');

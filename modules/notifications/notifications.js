@@ -48,6 +48,7 @@ export async function monter(zone) {
     const sit = notif.situation();
     const active = await notif.sontActives();
     const heure = String(notif.etatLocal().heure ?? notif.HEURE_PAR_DEFAUT);
+    const erreurSynchro = notif.etatLocal().erreurSynchro;
     if (!place.isConnected) return;
     let corps;
     if (sit === 'ios-installer') {
@@ -60,7 +61,9 @@ export async function monter(zone) {
       corps = `
         <p class="nt-etat" role="status">${icone('circle-check', { taille: 18 })}<span>Activées sur cet appareil : vous recevrez une notification le jour de chaque rappel.</span></p>
         <div class="nt-reglage">${selecteur({ id: 'nt-heure', label: 'Heure de la notification', options: HEURES, valeur: heure })}</div>
-        <div class="nt-actions">${bouton({ texte: 'Désactiver les notifications', variante: 'secondaire', taille: 's', attrs: { 'data-notif-desactiver': true } })}</div>
+        ${erreurSynchro ? `<p class="cp-doux" role="alert">Vos rappels n'ont pas pu être envoyés au serveur : <code>${echapper(erreurSynchro)}</code></p>` : ''}
+        <div class="nt-actions">${bouton({ texte: 'Envoyer une notification de test', icone: 'bell', variante: 'secondaire', taille: 's', attrs: { 'data-notif-test': true } })}
+          ${bouton({ texte: 'Désactiver les notifications', variante: 'secondaire', taille: 's', attrs: { 'data-notif-desactiver': true } })}</div>
         <p class="cp-doux">Désactiver efface aussitôt de nos serveurs vos réglages et les rappels envoyés pour les notifications. Supprimer votre compte les efface aussi. <a href="#/confidentialite">Confidentialité</a></p>`;
     } else {
       corps = `
@@ -76,13 +79,18 @@ export async function monter(zone) {
   place.addEventListener('click', async (e) => {
     const activer = e.target.closest('[data-notif-activer]');
     const desactiver = e.target.closest('[data-notif-desactiver]');
-    const bouton_ = activer ?? desactiver;
+    const test = e.target.closest('[data-notif-test]');
+    const bouton_ = activer ?? desactiver ?? test;
     if (!bouton_ || bouton_.getAttribute('aria-busy') === 'true') return;
     bouton_.setAttribute('aria-busy', 'true');
     try {
       if (activer) {
         await notif.activer(place.querySelector('#nt-heure')?.value ?? notif.HEURE_PAR_DEFAUT);
         notifier('Notifications activées');
+      } else if (test) {
+        const r = await notif.envoyerTest();
+        notifier(`Notification de test envoyée (${r.rappels} rappel${r.rappels > 1 ? 's' : ''} à venir synchronisé${r.rappels > 1 ? 's' : ''})`);
+        if (r.erreurSynchro) notifier(texteErreur(r.erreurSynchro), { type: 'erreur' });
       } else {
         await notif.desactiver();
         notifier('Notifications désactivées, données effacées');
@@ -102,6 +110,9 @@ function texteErreur(e) {
   if (/permission_refusee/.test(t)) return 'Notifications refusées : autorisez-les dans les réglages de votre appareil, puis réessayez.';
   if (/non_pret/.test(t)) return "Cet appareil ne peut pas encore recevoir de notifications (voir les explications ci-dessus).";
   if (/endpoint_invalide/.test(t)) return "Ce navigateur n'utilise pas un service de notification pris en charge : les notifications ne peuvent pas y être activées.";
+  if (/trop_de_tests/.test(t)) return 'Déjà plusieurs tests cette heure : réessayez un peu plus tard.';
+  if (/aucun_appareil/.test(t)) return "Aucun appareil enregistré pour ce compte : désactivez puis réactivez les notifications.";
+  if (/envoi_refuse/.test(t)) return "Le service de notification de l'appareil a refusé l'envoi. Désactivez puis réactivez les notifications.";
   if (/non connecté/.test(t)) return 'Connectez-vous à votre compte pour activer les notifications.';
   return messageErreur(e);
 }
