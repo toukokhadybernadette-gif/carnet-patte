@@ -20,3 +20,6 @@ tests/sortie/
 captures-5h/
 .outils-temp/
 __pycache__/
+
+# Fichiers temporaires de la CLI Supabase
+supabase/.temp/
